@@ -206,3 +206,304 @@ gsp config           # Show/set config
 1. Update schema in `src/core/db.ts`
 2. Add migration logic
 3. Update design doc if significant change
+
+## Verification Workflow
+
+**Run these commands in order before considering any change complete:**
+
+```bash
+# 1. Type checking — catches type errors early
+npm run typecheck
+# Expected: No output (clean exit)
+# If fails: Fix type errors shown in output
+
+# 2. Linting — enforces code style
+npm run lint
+# Expected: No output (clean exit)
+# If fails: Run `npm run lint -- --fix` for auto-fixable issues
+
+# 3. Tests — verifies functionality
+npm test
+# Expected: All tests pass with green output
+# If fails: Check test output for assertion failures
+
+# 4. Build — ensures production bundle works
+npm run build
+# Expected: "Build completed" or similar success message
+# If fails: Usually a TypeScript or import error missed by typecheck
+```
+
+### Quick Verification (during development)
+
+```bash
+# Fast feedback loop — run after each significant change
+npm run typecheck && npm run lint
+```
+
+### Full Verification (before commit)
+
+```bash
+# Complete check — must pass before any commit
+npm run typecheck && npm run lint && npm test && npm run build
+```
+
+### Common Failures and Fixes
+
+| Error | Likely Cause | Fix |
+|-------|--------------|-----|
+| `Cannot find module 'X'` | Missing import or dependency | Check import path, run `npm install` |
+| `Type 'X' is not assignable to 'Y'` | Interface mismatch | Check function signatures, update types |
+| `Property 'X' does not exist` | Typo or missing field | Verify property name against interface |
+| `Unexpected token` | Syntax error | Check for missing brackets, semicolons |
+| Test assertion failed | Logic error or outdated test | Verify expected behavior, update test if spec changed |
+| `ENOENT: no such file` | Missing file reference | Check file paths, ensure file exists |
+| `SQLITE_ERROR` | Schema mismatch | Delete `data/gsp.db` and restart (dev only) |
+
+### When to Run What
+
+| Change Type | Required Checks |
+|-------------|-----------------|
+| TypeScript code | typecheck → lint → test → build |
+| Test files only | test |
+| Config files (tsconfig, vite, etc.) | typecheck → build |
+| SQL schema | test (integration tests verify schema) |
+| Documentation only | None (but verify links work) |
+| Package.json dependencies | `npm install` → full verification |
+
+### Verification for Specific Areas
+
+**Core logic (`src/core/*`):**
+```bash
+npm test -- --grep "core"  # Run core-specific tests
+```
+
+**API endpoints (`src/server/*`):**
+```bash
+npm test -- --grep "api"   # Run API integration tests
+```
+
+**Frontend (`src/web/*`):**
+```bash
+npm run build              # Vite build catches most issues
+```
+
+### Signs of Complete Work
+
+A change is ready for commit when:
+- [ ] All 4 verification commands pass
+- [ ] No `// TODO` comments left unaddressed
+- [ ] No `console.log` debugging statements remain
+- [ ] New code follows patterns in existing codebase
+- [ ] If API changed: `docs/api.md` updated
+- [ ] If schema changed: migration logic added
+
+## Test Patterns
+
+### When to Write Tests
+
+Write tests when logic is **non-trivial**:
+- Business logic with conditions/calculations (scheduler, estimator)
+- Data transformations (patcher, git operations)
+- Edge cases that could break silently
+
+Skip tests for:
+- Simple CRUD with no logic
+- Direct pass-through functions
+- UI components (unless complex state logic)
+
+### Mocking Strategy
+
+Use **mixed approach** — pick what fits:
+
+```typescript
+// Unit tests: mock at module level for isolation
+vi.mock('../core/git', () => ({
+  getCommitLog: vi.fn().mockResolvedValue([...]),
+}));
+
+// Integration tests: use real fixtures
+// Create temp git repo in beforeEach, clean up in afterEach
+const testRepo = await createTestRepo();
+```
+
+### Test File Structure
+
+```typescript
+// src/core/scheduler.test.ts
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { calculateNextPushTime } from './scheduler';
+
+describe('scheduler', () => {
+  describe('calculateNextPushTime', () => {
+    it('skips weekends', () => {
+      const friday5pm = new Date('2026-01-23T17:00:00');
+      const result = calculateNextPushTime(friday5pm, 60);
+
+      expect(result.getDay()).toBe(1); // Monday
+    });
+
+    it('respects work hours', () => {
+      // ...
+    });
+  });
+});
+```
+
+### Test Fixtures Location
+
+```
+src/
+├── core/
+│   ├── scheduler.ts
+│   ├── scheduler.test.ts      # Unit test next to source
+│   └── __fixtures__/          # Shared fixtures for core
+│       └── sample-commits.ts
+└── server/
+    └── routes/
+        ├── commits.ts
+        └── commits.test.ts    # Integration test
+```
+
+## Decision Framework
+
+**Core principle: Be pragmatic.** Choose the simplest solution that works. Less code = less cost = fewer bugs. When in doubt, pick the approach that:
+- Requires less code to write
+- Requires less code to maintain
+- Gets the job done without over-engineering
+
+### When to Create New File vs Extend Existing
+
+Consider **all factors**, prefer minimal files when related:
+
+| Factor | New File | Extend Existing |
+|--------|----------|-----------------|
+| **Lines** | Existing file > 200 lines | File has room |
+| **Functions** | Would add 5+ unrelated functions | Adding 1-2 related functions |
+| **Domain** | Different domain/responsibility | Same domain |
+| **Imports** | Would need completely different imports | Shares most imports |
+
+**Pragmatic default:** If you're adding a function and asking "does this belong here?", it probably does. Only split when the answer is clearly "no". Creating fewer files is almost always better.
+
+### When to Create Custom Error Class
+
+**Pragmatic default:** Use standard `Error` with good message. Only create custom class when you actually need to catch it specifically.
+
+```typescript
+// Usually sufficient:
+throw new Error(`Failed to apply commit ${hash}: ${reason}`);
+
+// Create custom error ONLY when:
+// - You catch and handle this error type differently
+// - Error must carry structured data for handling
+
+// src/core/errors.ts
+export class GitConflictError extends Error {
+  constructor(public commitHash: string, public conflictFiles: string[]) {
+    super(`Conflict applying ${commitHash}`);
+  }
+}
+```
+
+### When to Extract a Hook
+
+**Pragmatic default:** Keep logic inline until you actually need to reuse it.
+
+```typescript
+// Extract hook ONLY when:
+// - Logic is reused across 2+ components (actual reuse, not hypothetical)
+// - Component is genuinely hard to understand
+
+// Keep inline when:
+// - Single useState/useEffect
+// - Used in one component only
+// - "Might need it elsewhere someday" — don't pre-optimize
+```
+
+### Type Definitions Location
+
+Use **per-module types.ts**:
+
+```
+src/
+├── core/
+│   ├── types.ts       # Commit, Feature, Project interfaces
+│   ├── db.ts          # imports from ./types
+│   └── scheduler.ts   # imports from ./types
+├── server/
+│   └── types.ts       # Request/Response types, API DTOs
+└── web/
+    └── types.ts       # Component props, UI state types
+```
+
+**Rule:** If a type is used across modules, put it in the module that "owns" the concept. `Commit` type lives in `core/types.ts` even if server and web import it.
+
+## Dependency & Architecture Notes
+
+### Import Direction Rules
+
+```
+web/ → server/ (via HTTP only, not direct imports)
+web/ → core/types.ts (shared types OK)
+
+server/ → core/ (business logic)
+server/ ✗ web/ (never import from web)
+
+core/ → (no internal dependencies, only external libs)
+core/ ✗ server/ (never import from server)
+core/ ✗ web/ (never import from web)
+```
+
+### If You Change X, Also Update Y
+
+| Changed | Also Check/Update |
+|---------|-------------------|
+| `core/db.ts` schema | Migration logic, `docs/plans/*.md` |
+| `core/types.ts` | All files importing those types |
+| `server/routes/*.ts` | `docs/api.md`, frontend hooks |
+| API response shape | Frontend hooks that consume it |
+| Config table structure | CLI config command, Settings UI |
+| Commit status enum | UI status display, scheduler logic |
+
+### Configuration
+
+Configuration lives in **SQLite `config` table** (key-value):
+- No environment variables required
+- No external config files
+- Defaults set in `src/core/db.ts` migration
+- Access via `/config` API or `gsp config` CLI
+
+## Git Workflow
+
+### Commit Strategy
+
+**Direct to main** with small, conventional commits:
+
+```bash
+# Format: type: description
+git commit -m "feat: add commit retry button"
+git commit -m "fix: scheduler skipping lunch break"
+git commit -m "refactor: extract duration calculation"
+git commit -m "docs: update API endpoint examples"
+git commit -m "test: add scheduler weekend tests"
+```
+
+### Commit Types
+
+| Type | Use For |
+|------|---------|
+| `feat` | New functionality |
+| `fix` | Bug fix |
+| `refactor` | Code change that doesn't fix bug or add feature |
+| `docs` | Documentation only |
+| `test` | Adding or fixing tests |
+| `chore` | Build, tooling, dependencies |
+
+### Commit Size
+
+Each commit should be **one logical change**:
+- ✅ One bug fix
+- ✅ One small feature
+- ✅ One refactoring step
+- ❌ Multiple unrelated fixes
+- ❌ Feature + refactoring mixed
+- ❌ "WIP" or "various fixes"
