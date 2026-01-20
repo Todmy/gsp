@@ -162,7 +162,7 @@ body {
 
 .commit-list-header {
   display: grid;
-  grid-template-columns: 3rem 7rem 6rem 10rem 8rem 1fr 8rem;
+  grid-template-columns: 2rem 3rem 7rem 6rem 10rem 8rem 1fr 8rem;
   gap: 1rem;
   padding: 0.75rem 1rem;
   background: #334155;
@@ -174,12 +174,33 @@ body {
 
 .commit-row {
   display: grid;
-  grid-template-columns: 3rem 7rem 6rem 10rem 8rem 1fr 8rem;
+  grid-template-columns: 2rem 3rem 7rem 6rem 10rem 8rem 1fr 8rem;
   gap: 1rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid #334155;
   align-items: center;
   transition: background-color 0.15s;
+}
+
+/* Drag handle */
+.drag-handle {
+  cursor: grab;
+  color: #64748b;
+  font-weight: bold;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drag-handle:hover {
+  color: #94a3b8;
+}
+
+.dragging {
+  background: #334155;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+  border-radius: 0.375rem;
 }
 
 .commit-row:hover {
@@ -431,4 +452,98 @@ body {
   .commit-list-header {
     display: none;
   }
+}
+
+/* Week Preview */
+.week-preview {
+  margin-top: 1.5rem;
+  background: #0f172a;
+  border-radius: 0.375rem;
+  padding: 1rem;
+}
+
+.week-preview-header {
+  display: grid;
+  grid-template-columns: 4rem repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 2px;
+}
+
+.day-label {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  padding: 0.25rem;
+}
+
+.day-label.work-day {
+  color: #94a3b8;
+}
+
+.week-preview-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hour-row {
+  display: grid;
+  grid-template-columns: 4rem repeat(7, 1fr);
+  gap: 1px;
+}
+
+.hour-label {
+  font-size: 0.625rem;
+  color: #64748b;
+  padding: 0.125rem 0.25rem;
+  text-align: right;
+}
+
+.week-cell {
+  height: 1.25rem;
+  border-radius: 2px;
+  position: relative;
+}
+
+.cell-work {
+  background: #22c55e40;
+}
+
+.cell-break {
+  background: #f59e0b40;
+}
+
+.cell-off {
+  background: #1e293b;
+}
+
+.break-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 0.625rem;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.week-preview-legend {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legend-color {
+  width: 1rem;
+  height: 0.75rem;
+  border-radius: 2px;
 }

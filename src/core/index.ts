@@ -9,3 +9,4 @@ export * from './git.js';
 export * from './scheduler.js';
 export * from './estimator.js';
 export * from './patcher.js';
+export * from './validator.js';

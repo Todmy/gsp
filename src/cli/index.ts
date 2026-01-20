@@ -10,6 +10,7 @@ import { listCommand } from './commands/list.js';
 import { addCommand } from './commands/add.js';
 import { pauseCommand, resumeCommand, runCommand } from './commands/control.js';
 import { configCommand } from './commands/config.js';
+import { importCommand } from './commands/import.js';
 
 const program = new Command();
 
@@ -27,6 +28,7 @@ program.addCommand(pauseCommand);
 program.addCommand(resumeCommand);
 program.addCommand(runCommand);
 program.addCommand(configCommand);
+program.addCommand(importCommand);
 
 // Parse arguments
 program.parse();

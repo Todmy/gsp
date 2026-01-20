@@ -12,7 +12,7 @@ import SettingsModal from './components/SettingsModal';
 
 function App(): React.ReactElement {
   const { state, loading: stateLoading, pause, resume, run } = useSchedulerState();
-  const { commits, loading: commitsLoading, error, refresh, runCommit, skipCommit, retryCommit, deleteCommit } = useCommits();
+  const { commits, loading: commitsLoading, error, refresh, runCommit, skipCommit, retryCommit, deleteCommit, reorderCommit } = useCommits();
   const { features } = useFeatures();
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -122,6 +122,7 @@ function App(): React.ReactElement {
             onSkip={skipCommit}
             onRetry={retryCommit}
             onDelete={deleteCommit}
+            onReorder={reorderCommit}
           />
         )}
       </main>

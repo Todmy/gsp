@@ -1,22 +1,22 @@
-# API Reference
+# GSP API Reference
 
 Base URL: `http://localhost:3847/api`
+
+All responses use JSON. Field names use snake_case.
 
 ## State
 
 ### GET /state
 
-Get current app state.
+Get current scheduler state.
 
 **Response:**
 ```json
 {
-  "mode": "running",
-  "lastPushAt": "2026-01-20T12:47:00Z",
-  "pending": 18,
-  "done": 6,
-  "failed": 0,
-  "nextPush": "2026-01-20T14:32:00Z"
+  "running": true,
+  "last_run": "2026-01-20T12:47:00Z",
+  "pending_count": 18,
+  "next_scheduled": "2026-01-20T14:32:00Z"
 }
 ```
 
@@ -27,8 +27,7 @@ Pause the scheduler.
 **Response:**
 ```json
 {
-  "mode": "paused",
-  "pausedAt": "2026-01-20T13:00:00Z"
+  "running": false
 }
 ```
 
@@ -36,17 +35,10 @@ Pause the scheduler.
 
 Resume the scheduler.
 
-**Request (optional):**
-```json
-{
-  "recalculateFrom": "2026-01-20T14:00:00Z"
-}
-```
-
 **Response:**
 ```json
 {
-  "mode": "running"
+  "running": true
 }
 ```
 
@@ -58,8 +50,7 @@ Process all due commits immediately.
 ```json
 {
   "processed": 3,
-  "success": 2,
-  "failed": 1
+  "total": 18
 }
 ```
 
@@ -76,10 +67,10 @@ List all projects.
 [
   {
     "id": 1,
-    "name": "mojob-django",
-    "path": "/Users/todmy/mojob/mojob-django",
-    "remoteUrl": "git@github.com:example/mojob-django.git",
-    "createdAt": "2026-01-15T10:00:00Z"
+    "name": "my-project",
+    "path": "/home/user/projects/my-project",
+    "remote_url": "git@github.com:user/my-project.git",
+    "created_at": "2026-01-15T10:00:00Z"
   }
 ]
 ```
@@ -91,9 +82,9 @@ Add a project.
 **Request:**
 ```json
 {
-  "name": "mojob-django",
-  "path": "/Users/todmy/mojob/mojob-django",
-  "remoteUrl": "git@github.com:example/mojob-django.git"
+  "name": "my-project",
+  "path": "/home/user/projects/my-project",
+  "remote_url": "git@github.com:user/my-project.git"
 }
 ```
 
@@ -114,7 +105,7 @@ List branches for a project.
 **Response:**
 ```json
 {
-  "branches": ["main", "dev", "feat/platsbanken-json-api"],
+  "branches": ["main", "dev", "feature/new-api"],
   "current": "dev"
 }
 ```
@@ -126,17 +117,16 @@ Get commits from a branch.
 **Query params:**
 - `branch` (required) — Branch name
 - `limit` — Max commits (default: 50)
-- `notOnBranch` — Filter commits not on this branch
+- `not_on_branch` — Filter commits not on this branch
 
 **Response:**
 ```json
 [
   {
-    "hash": "a4243ca",
-    "message": "feat(arbetsformedlingen): add API credential validation",
-    "author": "Todmy",
-    "date": "2026-01-19T14:00:00Z",
-    "linesChanged": 99
+    "hash": "a4243ca7b8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3",
+    "message": "feat: add API validation",
+    "author": "User Name",
+    "date": "2026-01-19T14:00:00Z"
   }
 ]
 ```
@@ -154,13 +144,13 @@ List all features.
 [
   {
     "id": 1,
-    "name": "platsbanken-api",
+    "name": "new-feature",
     "color": "#3b82f6",
-    "sourceProjectId": 1,
-    "sourceBranch": "feat/platsbanken-json-api",
-    "targetProjectId": 1,
-    "targetBranch": "dev",
-    "createdAt": "2026-01-19T10:00:00Z"
+    "source_project_id": 1,
+    "source_branch": "feature/new-api",
+    "target_project_id": 1,
+    "target_branch": "dev",
+    "created_at": "2026-01-19T10:00:00Z"
   }
 ]
 ```
@@ -172,12 +162,12 @@ Create a feature.
 **Request:**
 ```json
 {
-  "name": "platsbanken-api",
+  "name": "new-feature",
   "color": "#3b82f6",
-  "sourceProjectId": 1,
-  "sourceBranch": "feat/platsbanken-json-api",
-  "targetProjectId": 1,
-  "targetBranch": "dev"
+  "source_project_id": 1,
+  "source_branch": "feature/new-api",
+  "target_project_id": 1,
+  "target_branch": "dev"
 }
 ```
 
@@ -198,35 +188,29 @@ Delete feature (fails if has pending commits).
 List commits in queue.
 
 **Query params:**
-- `status` — Filter by status (pending, done, failed, skipped)
-- `featureId` — Filter by feature
-- `limit` — Max results (default: 100)
-- `offset` — Pagination offset
+- `status` — Filter by status (pending, in_progress, done, failed, skipped)
+- `feature_id` — Filter by feature
 
 **Response:**
 ```json
 [
   {
     "id": 1,
-    "featureId": 1,
-    "feature": {
-      "id": 1,
-      "name": "platsbanken-api",
-      "color": "#3b82f6"
-    },
-    "hash": "a4243ca",
-    "targetHash": null,
-    "message": "feat(arbetsformedlingen): add API credential validation",
-    "linesChanged": 99,
-    "durationMinutes": 45,
-    "scheduledAt": "2026-01-20T14:32:00Z",
+    "feature_id": 1,
+    "hash": "a4243ca7b8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3",
+    "target_hash": null,
+    "message": "feat: add API validation",
+    "diff": "diff --git a/src/api.py ...",
+    "lines_changed": 99,
+    "duration_minutes": 45,
+    "scheduled_at": "2026-01-20T14:32:00Z",
     "status": "pending",
     "retries": 0,
-    "errorMessage": null,
-    "pushedAt": null,
-    "orderIndex": 0,
-    "parentCommitId": null,
-    "createdAt": "2026-01-19T14:00:00Z"
+    "error_message": null,
+    "pushed_at": null,
+    "order_index": 0,
+    "parent_commit_id": null,
+    "created_at": "2026-01-19T14:00:00Z"
   }
 ]
 ```
@@ -238,12 +222,12 @@ Add commits to queue.
 **Request:**
 ```json
 {
-  "featureId": 1,
+  "feature_id": 1,
   "commits": [
-    { "hash": "a4243ca", "durationMinutes": 45 },
-    { "hash": "d63cd6a", "durationMinutes": 55 }
+    { "hash": "a4243ca...", "message": "feat: add API", "duration_minutes": 45 },
+    { "hash": "d63cd6a...", "message": "fix: bug", "duration_minutes": 55 }
   ],
-  "startAt": "2026-01-21T09:00:00Z"
+  "start_at": "2026-01-21T09:00:00Z"
 }
 ```
 
@@ -253,17 +237,6 @@ Add commits to queue.
 
 Get single commit with full diff.
 
-**Response:**
-```json
-{
-  "id": 1,
-  "hash": "a4243ca",
-  "message": "feat(arbetsformedlingen): add API credential validation",
-  "diff": "diff --git a/src/api.py ...",
-  "...": "other fields"
-}
-```
-
 ### PATCH /commits/:id
 
 Update commit.
@@ -271,8 +244,8 @@ Update commit.
 **Request:**
 ```json
 {
-  "durationMinutes": 60,
-  "scheduledAt": "2026-01-20T15:00:00Z"
+  "duration_minutes": 60,
+  "scheduled_at": "2026-01-20T15:00:00Z"
 }
 ```
 
@@ -287,43 +260,40 @@ Push commit immediately.
 **Response:**
 ```json
 {
-  "success": true,
-  "targetHash": "b5354db"
-}
-```
-
-Or on failure:
-```json
-{
-  "success": false,
-  "error": "Patch conflict in src/api.py"
+  "id": 1,
+  "status": "done",
+  "target_hash": "b5354db..."
 }
 ```
 
 ### POST /commits/:id/retry
 
-Retry a failed commit.
+Retry a failed commit (resets to pending status).
 
 ### POST /commits/:id/skip
 
-Skip commit, continue queue.
+Skip commit (marks as skipped).
 
 ### POST /commits/reorder
 
-Reorder commits (drag-drop).
+Reorder a single commit (drag-drop).
 
 **Request:**
 ```json
 {
-  "commits": [
-    { "id": 1, "orderIndex": 0, "scheduledAt": "2026-01-20T14:32:00Z" },
-    { "id": 3, "orderIndex": 1, "scheduledAt": "2026-01-20T15:17:00Z" },
-    { "id": 2, "orderIndex": 2, "scheduledAt": "2026-01-20T16:02:00Z" }
-  ]
+  "commit_id": 1,
+  "new_order_index": 3
 }
 ```
 
-**Response:** `{ "success": true }` or validation error if order violates parent constraints.
+**Response:** Array of all commits with updated order indices.
+
+**Error (409):** If reorder violates parent-child constraints:
+```json
+{
+  "error": "Cannot move commit before its parent commit"
+}
+```
 
 ---
 
@@ -336,17 +306,16 @@ Get all configuration.
 **Response:**
 ```json
 {
-  "workStart": "09:00",
-  "workEnd": "18:00",
-  "workDays": [1, 2, 3, 4, 5],
+  "work_start": "09:00",
+  "work_end": "18:00",
+  "work_days": [1, 2, 3, 4, 5],
   "breaks": [
-    { "start": "13:00", "end": "14:00", "name": "lunch" },
-    { "start": "15:30", "end": "16:00", "name": "daily" }
+    { "name": "Lunch", "start": "12:00", "end": "13:00" }
   ],
-  "durationBase": 15,
-  "durationPerLines": 1,
-  "durationMax": 240,
-  "durationOffset": 3
+  "base_minutes": 15,
+  "minutes_per_10_lines": 1,
+  "max_minutes": 240,
+  "random_offset_minutes": 3
 }
 ```
 
@@ -357,9 +326,9 @@ Update configuration.
 **Request:**
 ```json
 {
-  "workStart": "10:00",
+  "work_start": "10:00",
   "breaks": [
-    { "start": "13:00", "end": "14:00", "name": "lunch" }
+    { "name": "Lunch", "start": "13:00", "end": "14:00" }
   ]
 }
 ```
@@ -374,33 +343,35 @@ Get operation logs.
 
 **Query params:**
 - `limit` — Max results (default: 100)
-- `commitId` — Filter by commit
+- `commit_id` — Filter by commit
 
 **Response:**
 ```json
 [
   {
     "id": 1,
-    "commitId": 5,
+    "commit_id": 5,
     "action": "push",
     "message": "Pushed to origin/dev",
-    "createdAt": "2026-01-20T12:47:00Z"
+    "created_at": "2026-01-20T12:47:00Z"
   },
   {
     "id": 2,
-    "commitId": 6,
+    "commit_id": 6,
     "action": "fail",
     "message": "Patch conflict in src/api.py",
-    "createdAt": "2026-01-20T12:48:00Z"
+    "created_at": "2026-01-20T12:48:00Z"
   }
 ]
 ```
+
+**Log actions:** `push`, `skip`, `retry`, `fail`, `schedule`, `reorder`
 
 ---
 
 ## Error Responses
 
-All errors return appropriate HTTP status codes:
+All errors return appropriate HTTP status codes with JSON body:
 
 ```json
 {
@@ -413,5 +384,5 @@ All errors return appropriate HTTP status codes:
 |--------|---------|
 | 400 | Bad request (validation error) |
 | 404 | Resource not found |
-| 409 | Conflict (e.g., order violation) |
+| 409 | Conflict (e.g., order validation failed) |
 | 500 | Internal server error |

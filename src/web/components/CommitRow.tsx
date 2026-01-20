@@ -3,6 +3,7 @@
  */
 
 import React, { useState } from 'react';
+import type { DraggableProvidedDragHandleProps } from 'react-beautiful-dnd';
 import DiffViewer from './DiffViewer';
 import type { QueuedCommit, Feature, CommitStatus } from '@core/types';
 
@@ -13,6 +14,7 @@ interface CommitRowProps {
   onSkip: (id: number) => Promise<void>;
   onRetry: (id: number) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
+  dragHandleProps?: DraggableProvidedDragHandleProps | null;
 }
 
 const STATUS_LABELS: Record<CommitStatus, string> = {
@@ -30,6 +32,7 @@ function CommitRow({
   onSkip,
   onRetry,
   onDelete,
+  dragHandleProps,
 }: CommitRowProps): React.ReactElement {
   const [expanded, setExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -78,6 +81,13 @@ function CommitRow({
         onClick={() => setExpanded(!expanded)}
         style={{ cursor: 'pointer' }}
       >
+        <span
+          className="drag-handle"
+          {...dragHandleProps}
+          onClick={(e) => e.stopPropagation()}
+        >
+          ⋮⋮
+        </span>
         <span>{commit.order_index}</span>
         <span>
           <span className={`status-badge status-${commit.status}`}>
