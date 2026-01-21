@@ -23,46 +23,13 @@ import type { AppState, QueuedCommit } from '../../core/types.js';
 
 const router = Router();
 
-/**
- * GET /api/state - Get current scheduler state
- */
-router.get('/', (_req: Request, res: Response) => {
-  const running = isRunning();
-  const pendingCommits = getPendingCommits();
-  const nextCommit = getNextScheduledCommit();
-
-  const state: AppState = {
-    running,
-    last_run: getState('last_run') || null,
-    pending_count: pendingCommits.length,
-    next_scheduled: nextCommit?.scheduled_at || null,
-  };
-
-  res.json(state);
-});
+// Background scheduler interval reference
+let schedulerInterval: NodeJS.Timeout | null = null;
 
 /**
- * POST /api/state/pause - Pause the scheduler
+ * Process a single commit (exported for scheduler)
  */
-router.post('/pause', (_req: Request, res: Response) => {
-  setRunning(false);
-  createLog({ action: 'schedule', message: 'Scheduler paused' });
-  res.json({ running: false });
-});
-
-/**
- * POST /api/state/resume - Resume the scheduler
- */
-router.post('/resume', (_req: Request, res: Response) => {
-  setRunning(true);
-  createLog({ action: 'schedule', message: 'Scheduler resumed' });
-  res.json({ running: true });
-});
-
-/**
- * Process a single commit
- */
-async function processCommit(commit: QueuedCommit): Promise<{ success: boolean; error?: string }> {
+export async function processCommit(commit: QueuedCommit): Promise<{ success: boolean; error?: string }> {
   const feature = getFeatureById(commit.feature_id);
   if (!feature) {
     return { success: false, error: 'Feature not found' };
@@ -82,7 +49,7 @@ async function processCommit(commit: QueuedCommit): Promise<{ success: boolean; 
     let newHash: string | undefined;
 
     if (sourceProject.id === targetProject.id) {
-      // Same repo - use cherry-pick
+      // Same repo - use cherry-pick or just push if same branch
       const currentBranch = await getCurrentBranch(targetProject.path);
 
       // Checkout target branch if not already on it
@@ -90,13 +57,18 @@ async function processCommit(commit: QueuedCommit): Promise<{ success: boolean; 
         await checkout(targetProject.path, feature.target_branch);
       }
 
-      const result = await cherryPick(targetProject.path, commit.hash);
+      // If source and target branch are same, just push (no cherry-pick needed)
+      if (feature.source_branch === feature.target_branch) {
+        newHash = commit.hash;
+      } else {
+        const result = await cherryPick(targetProject.path, commit.hash);
 
-      if (!result.success) {
-        throw new Error(result.error || 'Cherry-pick failed');
+        if (!result.success) {
+          throw new Error(result.error || 'Cherry-pick failed');
+        }
+
+        newHash = result.newHash;
       }
-
-      newHash = result.newHash;
     } else {
       // Different repos - use patch
       const result = await copyCommit(
@@ -153,7 +125,114 @@ async function processCommit(commit: QueuedCommit): Promise<{ success: boolean; 
 }
 
 /**
- * POST /api/state/run - Process due commits
+ * Run the scheduler check - process due commits
+ */
+async function runSchedulerCheck(): Promise<void> {
+  if (!isRunning()) {
+    return;
+  }
+
+  const now = new Date();
+  const pendingCommits = getPendingCommits();
+
+  // Filter to commits that are due
+  const dueCommits = pendingCommits.filter((c) => {
+    if (!c.scheduled_at) return false;
+    return new Date(c.scheduled_at) <= now;
+  });
+
+  if (dueCommits.length === 0) {
+    return;
+  }
+
+  console.log(`[Scheduler] Processing ${dueCommits.length} due commit(s)...`);
+
+  for (const commit of dueCommits) {
+    const result = await processCommit(commit);
+    if (result.success) {
+      console.log(`[Scheduler] ✓ Pushed commit ${commit.hash.substring(0, 7)}`);
+    } else {
+      console.log(`[Scheduler] ✗ Failed commit ${commit.hash.substring(0, 7)}: ${result.error}`);
+    }
+  }
+
+  // Update last run time
+  setState('last_run', now.toISOString());
+}
+
+/**
+ * Start the background scheduler
+ */
+export function startScheduler(intervalMs = 60000): void {
+  if (schedulerInterval) {
+    console.log('[Scheduler] Already running');
+    return;
+  }
+
+  console.log(`[Scheduler] Starting (checking every ${intervalMs / 1000}s)...`);
+
+  // Run immediately on start
+  runSchedulerCheck().catch((err) => {
+    console.error('[Scheduler] Error:', err);
+  });
+
+  // Then run at interval
+  schedulerInterval = setInterval(() => {
+    runSchedulerCheck().catch((err) => {
+      console.error('[Scheduler] Error:', err);
+    });
+  }, intervalMs);
+}
+
+/**
+ * Stop the background scheduler
+ */
+export function stopScheduler(): void {
+  if (schedulerInterval) {
+    clearInterval(schedulerInterval);
+    schedulerInterval = null;
+    console.log('[Scheduler] Stopped');
+  }
+}
+
+/**
+ * GET /api/state - Get current scheduler state
+ */
+router.get('/', (_req: Request, res: Response) => {
+  const running = isRunning();
+  const pendingCommits = getPendingCommits();
+  const nextCommit = getNextScheduledCommit();
+
+  const state: AppState = {
+    running,
+    last_run: getState('last_run') || null,
+    pending_count: pendingCommits.length,
+    next_scheduled: nextCommit?.scheduled_at || null,
+  };
+
+  res.json(state);
+});
+
+/**
+ * POST /api/state/pause - Pause the scheduler
+ */
+router.post('/pause', (_req: Request, res: Response) => {
+  setRunning(false);
+  createLog({ action: 'schedule', message: 'Scheduler paused' });
+  res.json({ running: false });
+});
+
+/**
+ * POST /api/state/resume - Resume the scheduler
+ */
+router.post('/resume', (_req: Request, res: Response) => {
+  setRunning(true);
+  createLog({ action: 'schedule', message: 'Scheduler resumed' });
+  res.json({ running: true });
+});
+
+/**
+ * POST /api/state/run - Process due commits (manual trigger)
  */
 router.post('/run', async (_req: Request, res: Response, next: NextFunction) => {
   try {

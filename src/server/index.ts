@@ -12,6 +12,8 @@ import featuresRoutes from './routes/features.js';
 import commitsRoutes from './routes/commits.js';
 import configRoutes from './routes/config.js';
 import logsRoutes from './routes/logs.js';
+import filesystemRoutes from './routes/filesystem.js';
+import { startScheduler } from './routes/state.js';
 
 export interface ServerOptions {
   port?: number;
@@ -35,6 +37,7 @@ export function createApp(): Express {
   app.use('/api/commits', commitsRoutes);
   app.use('/api/config', configRoutes);
   app.use('/api/logs', logsRoutes);
+  app.use('/api/filesystem', filesystemRoutes);
 
   // Health check
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -82,6 +85,9 @@ export function startServer(options: ServerOptions = {}): void {
   app.listen(port, () => {
     console.log(`GSP server running at http://localhost:${port}`);
     console.log(`API available at http://localhost:${port}/api`);
+
+    // Start background scheduler (checks every 30 seconds)
+    startScheduler(30000);
   });
 }
 
