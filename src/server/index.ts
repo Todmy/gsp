@@ -4,6 +4,8 @@
 
 import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
 import { initDb } from '../core/db.js';
 import { GspError } from '../core/errors.js';
 import stateRoutes from './routes/state.js';
@@ -14,6 +16,29 @@ import configRoutes from './routes/config.js';
 import logsRoutes from './routes/logs.js';
 import filesystemRoutes from './routes/filesystem.js';
 import { startScheduler } from './routes/state.js';
+
+/**
+ * Find the web assets directory
+ * Checks multiple locations for portability:
+ * 1. dist/web (development/npm build)
+ * 2. web (alongside binary)
+ * 3. ../web (binary in bin folder)
+ */
+function findWebDir(): string | null {
+  const candidates = [
+    path.join(process.cwd(), 'dist', 'web'),
+    path.join(process.cwd(), 'web'),
+    path.join(path.dirname(process.argv[1] || ''), 'web'),
+    path.join(path.dirname(process.argv[1] || ''), '..', 'web'),
+  ];
+
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'index.html'))) {
+      return dir;
+    }
+  }
+  return null;
+}
 
 export interface ServerOptions {
   port?: number;
@@ -62,10 +87,20 @@ export function createApp(): Express {
     });
   });
 
-  // 404 handler
-  app.use((_req: Request, res: Response) => {
-    res.status(404).json({ error: 'Not found' });
-  });
+  // Serve static web UI (if available)
+  const webDir = findWebDir();
+  if (webDir) {
+    app.use(express.static(webDir));
+    // SPA fallback - serve index.html for non-API routes
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(webDir, 'index.html'));
+    });
+  } else {
+    // 404 handler when no web UI is available
+    app.use((_req: Request, res: Response) => {
+      res.status(404).json({ error: 'Not found. Web UI not available - run from project directory or place web/ folder alongside binary.' });
+    });
+  }
 
   return app;
 }

@@ -2,9 +2,9 @@
  * SQLite database connection and schema management
  */
 
-import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { createDatabase, type DatabaseInstance } from './db-adapter.js';
 import type {
   Project,
   CreateProjectInput,
@@ -18,7 +18,7 @@ import type {
   ConfigRow,
 } from './types.js';
 
-let db: Database.Database | null = null;
+let db: DatabaseInstance | null = null;
 
 /**
  * Get database path based on environment
@@ -31,7 +31,7 @@ function getDbPath(): string {
 /**
  * Initialize database connection and create schema
  */
-export function initDb(dbPath?: string): Database.Database {
+export function initDb(dbPath?: string): DatabaseInstance {
   if (db) return db;
 
   const resolvedPath = dbPath || getDbPath();
@@ -42,7 +42,7 @@ export function initDb(dbPath?: string): Database.Database {
     fs.mkdirSync(dir, { recursive: true });
   }
 
-  db = new Database(resolvedPath);
+  db = createDatabase(resolvedPath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
 
@@ -55,7 +55,7 @@ export function initDb(dbPath?: string): Database.Database {
 /**
  * Get existing database connection or initialize
  */
-export function getDb(): Database.Database {
+export function getDb(): DatabaseInstance {
   if (!db) {
     return initDb();
   }
@@ -75,7 +75,7 @@ export function closeDb(): void {
 /**
  * Create database schema
  */
-function createSchema(database: Database.Database): void {
+function createSchema(database: DatabaseInstance): void {
   database.exec(`
     -- Projects (git repositories)
     CREATE TABLE IF NOT EXISTS projects (
@@ -151,7 +151,7 @@ function createSchema(database: Database.Database): void {
 /**
  * Seed default configuration values
  */
-function seedDefaults(database: Database.Database): void {
+function seedDefaults(database: DatabaseInstance): void {
   const defaults: Record<string, string> = {
     work_start: '09:00',
     work_end: '18:00',
