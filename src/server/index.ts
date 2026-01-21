@@ -17,6 +17,26 @@ import logsRoutes from './routes/logs.js';
 import filesystemRoutes from './routes/filesystem.js';
 import { startScheduler } from './routes/state.js';
 
+// Embedded assets interface (generated at build time)
+interface EmbeddedAsset {
+  content: string;
+  mimeType: string;
+}
+
+interface EmbeddedAssetsModule {
+  getEmbeddedAsset(path: string): EmbeddedAsset | undefined;
+  hasEmbeddedAssets(): boolean;
+}
+
+// Try to require embedded assets (available in compiled binary)
+let embeddedAssets: EmbeddedAssetsModule | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  embeddedAssets = require('./embedded-assets.js');
+} catch {
+  // Not available - will use filesystem (dev mode)
+}
+
 /**
  * Find the web assets directory
  * Checks multiple locations for portability:
@@ -38,6 +58,31 @@ function findWebDir(): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Serve embedded assets middleware
+ */
+function serveEmbeddedAssets(): express.RequestHandler {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!embeddedAssets) return next();
+
+    let assetPath = req.path;
+    // SPA fallback: serve index.html for non-asset paths
+    if (!assetPath.includes('.')) {
+      assetPath = '/index.html';
+    }
+
+    const asset = embeddedAssets.getEmbeddedAsset(assetPath);
+    if (asset) {
+      const buffer = Buffer.from(asset.content, 'base64');
+      res.setHeader('Content-Type', asset.mimeType);
+      res.setHeader('Content-Length', buffer.length);
+      res.send(buffer);
+    } else {
+      next();
+    }
+  };
 }
 
 export interface ServerOptions {
@@ -87,19 +132,24 @@ export function createApp(): Express {
     });
   });
 
-  // Serve static web UI (if available)
-  const webDir = findWebDir();
-  if (webDir) {
-    app.use(express.static(webDir));
-    // SPA fallback - serve index.html for non-API routes
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.join(webDir, 'index.html'));
-    });
+  // Serve static web UI
+  // Priority: 1. Embedded assets (binary) 2. Filesystem (development)
+  if (embeddedAssets?.hasEmbeddedAssets()) {
+    app.use(serveEmbeddedAssets());
   } else {
-    // 404 handler when no web UI is available
-    app.use((_req: Request, res: Response) => {
-      res.status(404).json({ error: 'Not found. Web UI not available - run from project directory or place web/ folder alongside binary.' });
-    });
+    const webDir = findWebDir();
+    if (webDir) {
+      app.use(express.static(webDir));
+      // SPA fallback - serve index.html for non-API routes
+      app.get('*', (_req: Request, res: Response) => {
+        res.sendFile(path.join(webDir, 'index.html'));
+      });
+    } else {
+      // 404 handler when no web UI is available
+      app.use((_req: Request, res: Response) => {
+        res.status(404).json({ error: 'Not found. Web UI not available - run from project directory or place web/ folder alongside binary.' });
+      });
+    }
   }
 
   return app;

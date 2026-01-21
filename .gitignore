@@ -5,6 +5,7 @@ node_modules/
 dist/
 dist-bin/
 gsp-bin
+src/server/embedded-assets.ts
 
 # Database
 data/
