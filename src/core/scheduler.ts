@@ -200,6 +200,7 @@ export function calculateNextPushTime(
 
 /**
  * Calculate scheduled times for a sequence of commits
+ * Adds random offset (±2 minutes) to make times look more natural
  *
  * @param startTime - When to start scheduling from
  * @param durations - Array of durations in minutes
@@ -218,8 +219,14 @@ export function scheduleCommits(
 
   for (const duration of durations) {
     const pushTime = calculateNextPushTime(currentTime, duration, cfg);
-    times.push(pushTime);
-    currentTime = pushTime;
+
+    // Add random offset (±2 minutes) for natural-looking times
+    const randomOffset = Math.floor(Math.random() * 5) - 2; // -2 to +2 minutes
+    const randomSeconds = Math.floor(Math.random() * 60); // 0-59 seconds
+    const adjustedTime = new Date(pushTime.getTime() + randomOffset * 60000 + randomSeconds * 1000);
+
+    times.push(adjustedTime);
+    currentTime = pushTime; // Use unadjusted time for next calculation to maintain proper spacing
   }
 
   return times;
