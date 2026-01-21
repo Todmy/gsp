@@ -13,7 +13,7 @@
     "build": "npm run build:server && npm run build:web",
     "build:server": "tsc",
     "build:web": "vite build",
-    "build:binary": "npm run build:web && npx tsx scripts/embed-assets.ts && bun build --compile src/cli/index.ts --outfile gsp-bin",
+    "build:binary": "npm run build:web && npx tsx scripts/embed-assets.ts && BUN=$(command -v bun || echo ~/.bun/bin/bun) && $BUN build --compile src/cli/index.ts --outfile gsp-bin",
     "start": "node dist/cli/index.js serve",
     "test": "vitest",
     "test:coverage": "vitest --coverage",
