@@ -88,13 +88,14 @@ export function useCommits(autoRefresh = true): UseCommitsResult {
 
   const updateCommit = useCallback(async (id: number, updates: UpdateCommitInput) => {
     try {
-      await apiPatch<QueuedCommit>(`/commits/${id}`, updates);
-      await refresh();
+      const result = await apiPatch<{ commit: QueuedCommit; commits: QueuedCommit[] }>(`/commits/${id}`, updates);
+      // Update with full list since rescheduling may have changed other commits
+      setCommits(result.commits);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update commit');
       throw err;
     }
-  }, [refresh]);
+  }, []);
 
   const reorderCommit = useCallback(async (id: number, newIndex: number) => {
     try {

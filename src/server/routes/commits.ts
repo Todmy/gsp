@@ -199,10 +199,12 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
 
 /**
  * PATCH /api/commits/:id - Update a commit
+ * If duration_minutes or scheduled_at changes, reschedule subsequent commits
  */
 router.patch('/:id', (req: Request, res: Response) => {
   const id = parseInt(req.params.id ?? '', 10);
   const updates: UpdateCommitInput = req.body;
+  const reschedule = req.query.reschedule !== 'false';
 
   const existingCommit = getCommitById(id);
   if (!existingCommit) {
@@ -217,7 +219,39 @@ router.patch('/:id', (req: Request, res: Response) => {
   }
 
   const commit = updateCommit(id, updates);
-  res.json(commit);
+
+  // Reschedule subsequent commits if duration or scheduled_at changed
+  if (reschedule && (updates.duration_minutes !== undefined || updates.scheduled_at !== undefined)) {
+    const allCommits = getAllCommits()
+      .filter((c) => c.status === 'pending' && c.order_index > existingCommit.order_index)
+      .sort((a, b) => a.order_index - b.order_index);
+
+    if (allCommits.length > 0) {
+      // Start from this commit's end time
+      const updatedCommit = getCommitById(id);
+      if (!updatedCommit) {
+        res.json({ commit, commits: getAllCommits() });
+        return;
+      }
+      const thisCommitEnd = new Date(updatedCommit.scheduled_at || Date.now());
+      thisCommitEnd.setMinutes(thisCommitEnd.getMinutes() + updatedCommit.duration_minutes);
+
+      const durations = allCommits.map((c) => c.duration_minutes);
+      const newTimes = scheduleCommits(thisCommitEnd, durations, getWorkConfig());
+
+      for (let i = 0; i < allCommits.length; i++) {
+        const c = allCommits[i];
+        const newTime = newTimes[i];
+        if (c && newTime) {
+          updateCommit(c.id, { scheduled_at: newTime.toISOString() });
+        }
+      }
+    }
+  }
+
+  // Return all commits so UI can update
+  const commits = getAllCommits();
+  res.json({ commit, commits });
 });
 
 /**
