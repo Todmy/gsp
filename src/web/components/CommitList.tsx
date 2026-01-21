@@ -2,7 +2,7 @@
  * CommitList component - displays the commit queue with drag-drop reordering
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   DragDropContext,
   Droppable,
@@ -20,6 +20,7 @@ interface CommitListProps {
   onRetry: (id: number) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
   onReorder: (commitId: number, newIndex: number) => Promise<void>;
+  onUpdate: (id: number, updates: { duration_minutes?: number; scheduled_at?: string }) => Promise<void>;
 }
 
 function CommitList({
@@ -30,9 +31,16 @@ function CommitList({
   onRetry,
   onDelete,
   onReorder,
+  onUpdate,
 }: CommitListProps): React.ReactElement {
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+
   const getFeature = (featureId: number): Feature | undefined => {
     return features.find((f) => f.id === featureId);
+  };
+
+  const handleToggleExpand = (id: number): void => {
+    setExpandedId(expandedId === id ? null : id);
   };
 
   const handleDragEnd = useCallback(
@@ -68,10 +76,10 @@ function CommitList({
       <div className="commit-list-header">
         <span></span>
         <span>#</span>
+        <span>Feature</span>
         <span>Status</span>
         <span>Duration</span>
         <span>Scheduled</span>
-        <span>Feature</span>
         <span>Message</span>
         <span>Actions</span>
       </div>
@@ -99,10 +107,13 @@ function CommitList({
                       <CommitRow
                         commit={commit}
                         feature={getFeature(commit.feature_id)}
+                        expanded={expandedId === commit.id}
+                        onToggleExpand={() => handleToggleExpand(commit.id)}
                         onRun={onRun}
                         onSkip={onSkip}
                         onRetry={onRetry}
                         onDelete={onDelete}
+                        onUpdate={onUpdate}
                         dragHandleProps={dragProvided.dragHandleProps}
                       />
                     </div>
