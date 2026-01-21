@@ -3,6 +3,7 @@
  */
 
 import path from 'path';
+import os from 'os';
 import fs from 'fs';
 import { createDatabase, type DatabaseInstance } from './db-adapter.js';
 import type {
@@ -21,11 +22,48 @@ import type {
 let db: DatabaseInstance | null = null;
 
 /**
+ * Get default data directory
+ * Uses ~/.config/gsp-data/ for consistent location across runs
+ */
+function getDefaultDataDir(): string {
+  return path.join(os.homedir(), '.config', 'gsp-data');
+}
+
+/**
  * Get database path based on environment
  */
 function getDbPath(): string {
-  const dataDir = process.env.GSP_DATA_DIR || path.join(process.cwd(), 'data');
+  const dataDir = process.env.GSP_DATA_DIR || getDefaultDataDir();
   return path.join(dataDir, 'gsp.db');
+}
+
+/**
+ * Create README file explaining the data directory
+ */
+function createReadme(dir: string): void {
+  const readmePath = path.join(dir, 'README.txt');
+  if (fs.existsSync(readmePath)) return;
+
+  const content = `GSP (Git Scheduled Push) Data Directory
+========================================
+
+This folder contains data for the GSP application.
+
+Files:
+  - gsp.db         SQLite database with commits queue, projects, and config
+  - gsp.db-wal     Write-ahead log (temporary, safe to delete when gsp is stopped)
+  - gsp.db-shm     Shared memory file (temporary, safe to delete when gsp is stopped)
+
+Location: ~/.config/gsp-data/
+
+To use a different location, set the GSP_DATA_DIR environment variable:
+  export GSP_DATA_DIR=/path/to/custom/location
+  gsp serve
+
+More info: https://github.com/Todmy/gsp
+`;
+
+  fs.writeFileSync(readmePath, content);
 }
 
 /**
@@ -41,6 +79,9 @@ export function initDb(dbPath?: string): DatabaseInstance {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
+
+  // Create README explaining the data directory
+  createReadme(dir);
 
   db = createDatabase(resolvedPath);
   db.pragma('journal_mode = WAL');
