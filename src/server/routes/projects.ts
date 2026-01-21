@@ -10,7 +10,7 @@ import {
   createProject,
   deleteProject,
 } from '../../core/db.js';
-import { getBranches, getCommitLog, isGitRepo, getRemoteUrl } from '../../core/git.js';
+import { getBranches, getCommitLog, getUnpushedCommits, isGitRepo, getRemoteUrl } from '../../core/git.js';
 import type { CreateProjectInput } from '../../core/types.js';
 
 const router = Router();
@@ -131,6 +131,28 @@ router.get('/:id/commits', async (req: Request, res: Response, next: NextFunctio
     }
 
     const commits = await getCommitLog(project.path, branch, count);
+    res.json(commits);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/projects/:id/unpushed - Get commits not yet pushed to remote
+ */
+router.get('/:id/unpushed', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id ?? '', 10);
+    const branch = (req.query.branch as string) || 'HEAD';
+
+    const project = getProjectById(id);
+
+    if (!project) {
+      res.status(404).json({ error: 'Project not found' });
+      return;
+    }
+
+    const commits = await getUnpushedCommits(project.path, branch);
     res.json(commits);
   } catch (error) {
     next(error);

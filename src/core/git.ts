@@ -72,6 +72,49 @@ export async function getNewCommits(
 }
 
 /**
+ * Get commits that are on local branch but not pushed to remote
+ */
+export async function getUnpushedCommits(
+  repoPath: string,
+  branch: string,
+  remote = 'origin'
+): Promise<CommitInfo[]> {
+  try {
+    const git = getGit(repoPath);
+
+    // First fetch to ensure we have latest remote state
+    try {
+      await git.fetch(remote);
+    } catch {
+      // Ignore fetch errors - remote might not be configured
+    }
+
+    // Get commits on local branch not on remote
+    // git log origin/branch..branch
+    const remoteBranch = `${remote}/${branch}`;
+    const log = await git.log({
+      from: remoteBranch,
+      to: branch,
+    });
+
+    return log.all.map((entry) => ({
+      hash: entry.hash,
+      message: entry.message,
+      author: entry.author_name,
+      date: entry.date,
+      body: entry.body,
+    }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    // If remote branch doesn't exist, fall back to showing all local commits
+    if (message.includes('unknown revision') || message.includes('bad revision')) {
+      return getCommitLog(repoPath, branch, 50);
+    }
+    throw new GitError(`Failed to get unpushed commits: ${message}`, 'log', repoPath);
+  }
+}
+
+/**
  * Get diff for a specific commit
  */
 export async function getDiff(

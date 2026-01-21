@@ -15,6 +15,7 @@ interface UseProjectsResult {
   deleteProject: (id: number) => Promise<void>;
   getBranches: (id: number) => Promise<string[]>;
   getCommits: (id: number, branch: string, count?: number) => Promise<CommitInfo[]>;
+  getUnpushedCommits: (id: number, branch: string) => Promise<CommitInfo[]>;
 }
 
 export function useProjects(): UseProjectsResult {
@@ -57,6 +58,10 @@ export function useProjects(): UseProjectsResult {
     return apiGet<CommitInfo[]>(`/projects/${id}/commits?branch=${encodeURIComponent(branch)}&count=${count}`);
   }, []);
 
+  const getUnpushedCommits = useCallback(async (id: number, branch: string): Promise<CommitInfo[]> => {
+    return apiGet<CommitInfo[]>(`/projects/${id}/unpushed?branch=${encodeURIComponent(branch)}`);
+  }, []);
+
   return {
     projects,
     loading,
@@ -66,5 +71,6 @@ export function useProjects(): UseProjectsResult {
     deleteProject,
     getBranches,
     getCommits,
+    getUnpushedCommits,
   };
 }
